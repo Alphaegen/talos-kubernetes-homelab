@@ -8,6 +8,11 @@
 # person's section of dashboards/view-meldingen.yaml, and call the script with
 # the new <melding> key. A new person: add their helpers, their phone to
 # `telefoons` below and a section with their user id to the view.
+#
+# A notification with buttons also passes a tag, and the automation that
+# handles its button (a mobile_app_notification_action event with the
+# button's action) calls script.melding_wissen with that tag, so one tap
+# clears it from every phone.
 input_boolean:
   melding_afval_niek:
     name: Melding afval (Niek)
@@ -37,12 +42,21 @@ input_boolean:
     name: Melding tuin (Wil)
     icon: mdi:sprinkler-variant
 
+# When the bin reminder was last confirmed with its "Staat buiten" button.
+input_datetime:
+  melding_afval_bevestigd:
+    name: Afval aan straat bevestigd
+    has_date: true
+    has_time: true
+    icon: mdi:trash-can-outline
+
 script:
   melding_versturen:
     alias: Melding versturen
     description: >-
       Sends a notification to the phones of everyone who has this
-      notification switched on.
+      notification switched on, optionally with a tag (a newer notification
+      with the same tag replaces it, melding_wissen clears it) and buttons.
     mode: queued
     fields:
       melding:
@@ -59,12 +73,26 @@ script:
         required: true
         selector:
           text:
+      tag:
+        description: Replaces an earlier notification with the same tag.
+        example: afval
+        selector:
+          text:
+      knoppen:
+        description: >-
+          Buttons, as a list of action (the id the button's
+          mobile_app_notification_action event carries) and title.
+        example: "[{'action': 'AFVAL_BUITEN', 'title': 'Staat buiten'}]"
+        selector:
+          object:
     variables:
-      # Person (the suffix of the helpers) to the mobile app of their phone.
-      telefoons:
-        niek: notify.alpha_mobile
-        marc: notify.m_j_vlam_iphone
-        wil: notify.wil_mobiel
+      # Person (the suffix of the helpers) to the mobile app action of their
+      # phone. The legacy notify.mobile_app_* actions, because tags and
+      # buttons need the data field, which notify.send_message lacks.
+      telefoons: &telefoons
+        niek: notify.mobile_app_alpha_mobile
+        marc: notify.mobile_app_m_j_vlam_iphone
+        wil: notify.mobile_app_wil_mobiel
       ontvangers: >-
         {% set ns = namespace(lijst=[]) %}
         {% for persoon, telefoon in telefoons.items()
@@ -72,42 +100,117 @@ script:
           {% set ns.lijst = ns.lijst + [telefoon] %}
         {% endfor %}
         {{ ns.lijst }}
+      extra: >-
+        {% set ns = namespace(d={}) %}
+        {% if tag is defined and tag %}
+          {% set ns.d = dict(ns.d, tag=tag) %}
+        {% endif %}
+        {% if knoppen is defined and knoppen %}
+          {% set ns.d = dict(ns.d, actions=knoppen) %}
+        {% endif %}
+        {{ ns.d }}
     sequence:
       - condition: template
         value_template: "{{ ontvangers | count > 0 }}"
-      - action: notify.send_message
-        target:
-          entity_id: "{{ ontvangers }}"
-        data:
-          title: "{{ titel }}"
-          message: "{{ bericht }}"
+      - repeat:
+          for_each: "{{ ontvangers }}"
+          sequence:
+            # One unreachable phone does not stop the others.
+            - action: "{{ repeat.item }}"
+              continue_on_error: true
+              data:
+                title: "{{ titel }}"
+                message: "{{ bericht }}"
+                data: "{{ extra }}"
+
+  # Clears the notification with this tag from every phone, also from people
+  # who switched the notification off after receiving it.
+  melding_wissen:
+    alias: Melding wissen
+    mode: queued
+    fields:
+      tag:
+        required: true
+        example: afval
+        selector:
+          text:
+    variables:
+      telefoons: *telefoons
+    sequence:
+      - repeat:
+          for_each: "{{ telefoons.values() | list }}"
+          sequence:
+            - action: "{{ repeat.item }}"
+              continue_on_error: true
+              data:
+                message: clear_notification
+                data:
+                  tag: "{{ tag }}"
 
 automation:
   # The evening before a pickup, from sensor.afval_ophaalschema
-  # (packages/afval.yaml), e.g. "GFT en Papier moeten morgen aan straat!".
+  # (packages/afval.yaml), e.g. "GFT en Papier moeten morgen aan straat!",
+  # with a "Staat buiten" button. Until someone taps it, it comes again at
+  # 21:30; one tap clears it from every phone.
   - alias: Meldingen - Afval morgen aan straat
     id: melding_afval_morgen
     mode: single
     triggers:
       - trigger: time
         at: "19:00:00"
+        id: eerste
+      - trigger: time
+        at: "21:30:00"
+        id: herinnering
     variables:
       soorten: >-
         {% set morgen = (now().date() + timedelta(days=1)).isoformat() %}
         {{ (state_attr('sensor.afval_ophaalschema', 'ophalingen') or [])
            | selectattr('datum', 'eq', morgen)
            | map(attribute='soort') | unique | list }}
+      lijst: >-
+        {{ soorten[:-1] | join(', ') ~ ' en ' ~ soorten[-1]
+           if soorten | count > 1 else soorten | first | default('') }}
+      werkwoord: "{{ 'moeten' if soorten | count > 1 else 'moet' }}"
     conditions:
       - condition: template
         value_template: "{{ soorten | count > 0 }}"
+      # The reminder only when nobody confirmed since 19:00.
+      - condition: template
+        value_template: >-
+          {{ trigger.id == 'eerste'
+             or (state_attr('input_datetime.melding_afval_bevestigd', 'timestamp') | float(0))
+                < as_timestamp(today_at('19:00')) }}
     actions:
       - action: script.melding_versturen
         data:
           melding: afval
-          titel: Afval
+          titel: "{{ 'Afval' if trigger.id == 'eerste' else 'Afval: herinnering' }}"
           bericht: >-
-            {% if soorten | count > 1 %}
-              {{ soorten[:-1] | join(', ') }} en {{ soorten[-1] }} moeten morgen aan straat!
+            {% if trigger.id == 'eerste' %}
+              {{ lijst }} {{ werkwoord }} morgen aan straat!
             {% else %}
-              {{ soorten[0] }} moet morgen aan straat!
+              {{ lijst }} {{ werkwoord }} morgen nog aan straat!
             {% endif %}
+          tag: afval
+          knoppen:
+            - action: AFVAL_BUITEN
+              title: Staat buiten
+
+  - alias: Meldingen - Afval staat buiten
+    id: melding_afval_bevestigd
+    mode: single
+    triggers:
+      - trigger: event
+        event_type: mobile_app_notification_action
+        event_data:
+          action: AFVAL_BUITEN
+    actions:
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.melding_afval_bevestigd
+        data:
+          timestamp: "{{ now().timestamp() }}"
+      - action: script.melding_wissen
+        data:
+          tag: afval

@@ -26,6 +26,17 @@ input_number:
     unit_of_measurement: min
     icon: mdi:timer-outline
 
+  # The schedule skips a start when Met.no expects at least this much rain
+  # in the next 24 hours (sensor.rainbird_regen_verwacht); 0 switches the
+  # check off. Set to 3 mm on the first start (automation below).
+  rainbird_regen_drempel:
+    name: Overslaan bij regen vanaf
+    min: 0
+    max: 20
+    step: 0.5
+    unit_of_measurement: mm
+    icon: mdi:weather-rainy
+
   # Minutes for each start time of each zone's schedule; 0 switches that
   # start time off.
   rainbird_zone_1_minuten_1:
@@ -93,6 +104,12 @@ input_boolean:
   rainbird_last_start_confirmed:
     name: RainBird Last Start Confirmed
     icon: mdi:check-circle-outline
+
+  # Set once the rain threshold got its first value, so a 0 chosen later
+  # stays 0.
+  rainbird_regen_drempel_ingesteld:
+    name: RainBird regendrempel ingesteld
+    icon: mdi:cog-check-outline
 
   # The main switch for the whole schedule.
   rainbird_schema_actief:
@@ -375,6 +392,46 @@ template:
         unique_id: rainbird_last_message
         icon: mdi:message-text-outline
         state: "{{ states('input_text.rainbird_last_message') }}"
+
+  # The rain Met.no expects in the next 24 hours, from its hourly forecast,
+  # for the schedule's "regen verwacht" skip. Unavailable when the forecast
+  # cannot be fetched; the schedule then waters as if no rain is expected.
+  - triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: event
+        event_type: event_template_reloaded
+      - trigger: time_pattern
+        minutes: "/30"
+    actions:
+      - action: weather.get_forecasts
+        continue_on_error: true
+        target:
+          entity_id: weather.forecast_home
+        data:
+          type: hourly
+        response_variable: verwachting
+      - variables:
+          regen: >-
+            {% if verwachting is defined and 'weather.forecast_home' in verwachting %}
+              {% set tot = now() + timedelta(hours=24) %}
+              {% set ns = namespace(mm=0) %}
+              {% for uur in verwachting['weather.forecast_home'].forecast
+                   if as_datetime(uur.datetime) < tot %}
+                {% set ns.mm = ns.mm + (uur.precipitation | float(0)) %}
+              {% endfor %}
+              {{ ns.mm | round(1) }}
+            {% else %}
+              {{ none }}
+            {% endif %}
+    sensor:
+      - name: RainBird regen verwacht
+        unique_id: rainbird_regen_verwacht
+        icon: mdi:weather-rainy
+        device_class: precipitation
+        unit_of_measurement: mm
+        availability: "{{ regen is not none }}"
+        state: "{{ regen }}"
 
   # The log: zone runs, skipped schedule days with their reason, failed
   # starts, pauses and the schedule switched off or on. The last 50, newest
@@ -739,6 +796,30 @@ script:
               value: Sproeien gestopt.
 
 automation:
+  # Gives the rain threshold its first value once; after that it keeps what
+  # was set on the dashboard, 0 included.
+  - alias: RainBird - Regendrempel instellen
+    id: rainbird_regen_drempel_instellen
+    mode: single
+    triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: event
+        event_type: automation_reloaded
+    conditions:
+      - condition: state
+        entity_id: input_boolean.rainbird_regen_drempel_ingesteld
+        state: "off"
+    actions:
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.rainbird_regen_drempel
+        data:
+          value: 3
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.rainbird_regen_drempel_ingesteld
+
   - alias: RainBird - Stop when shared timer finishes
     id: rainbird_stop_when_shared_timer_finishes
     mode: single
@@ -754,10 +835,11 @@ automation:
 
   # "Automatisch sproeien": every start time of every zone is a trigger
   # (id "<zone>-<start time>"). A start with minutes above 0 on one of its
-  # zone's days runs that zone, unless it rains, a rain delay is set or the
-  # zone is paused; then it is logged as skipped with that reason. Runs are
-  # queued, so starts that coincide or fall while something else waters run
-  # one after the other. Stop skips the starts still waiting. While the
+  # zone's days runs that zone, unless the zone is paused, it rains, a rain
+  # delay is set or Met.no expects at least the rain threshold
+  # (input_number.rainbird_regen_drempel) in the next 24 hours; then it is
+  # logged as skipped with that reason. Runs are queued, so starts that
+  # coincide or fall while something else waters run one after the other. Stop skips the starts still waiting. While the
   # schedule is off nothing is logged per start; switching it off and on is
   # logged instead (below).
   - alias: RainBird - Schema
@@ -814,6 +896,11 @@ automation:
               regen gemeten
             {% elif states('number.rain_bird_controller_rain_delay') | int(0) > 0 %}
               regenpauze
+            {% elif states('input_number.rainbird_regen_drempel') | float(0) > 0
+                    and has_value('sensor.rainbird_regen_verwacht')
+                    and states('sensor.rainbird_regen_verwacht') | float(0)
+                        >= states('input_number.rainbird_regen_drempel') | float(0) %}
+              regen verwacht ({{ '%.1f' | format(states('sensor.rainbird_regen_verwacht') | float(0)) | replace('.', ',') }} mm)
             {% endif %}
       - if:
           - condition: template

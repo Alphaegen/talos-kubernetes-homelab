@@ -53,8 +53,8 @@ sections:
           ${(() => {
             const melding = entity.replace(/^input_boolean\.melding_/, '').replace(/_[a-z]+$/, '');
             const wanneer = {
-              afval: 'de avond voor de ophaaldag, 19:00',
-              aircofilter: 'als een filter onder 10% komt',
+              afval: 'de avond voor de ophaaldag, 19:00 (21:30 nog eens als niemand reageert)',
+              aircofilter: 'als een filter onder 10% komt (elke avond tot iemand reageert)',
               tuin: 'als sproeien niet kan starten',
             }[melding];
             const el = card.querySelector('.bubble-state');

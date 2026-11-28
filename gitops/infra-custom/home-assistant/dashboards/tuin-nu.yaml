@@ -78,7 +78,12 @@ styles: |
       } else if (volgende && !['unknown', 'unavailable'].includes(volgende)) {
         const d = new Date(volgende);
         const zone = hass.states['sensor.rainbird_volgende_beurt'].attributes.zone;
-        tekst = `Volgende beurt: ${dag(d)} ${uur(d)}${zone ? ` · ${zone}` : ''}`;
+        // A start in the next 24 hours is skipped if this much rain is still
+        // expected by then.
+        const drempel = parseFloat(st('input_number.rainbird_regen_drempel')) || 0;
+        const regen = parseFloat(st('sensor.rainbird_regen_verwacht'));
+        const nat = drempel > 0 && regen >= drempel && d - new Date() < 864e5;
+        tekst = `Volgende beurt: ${dag(d)} ${uur(d)}${zone ? ` · ${zone}` : ''}${nat ? ' · regen verwacht' : ''}`;
       } else {
         tekst = 'Geen beurt gepland';
       }

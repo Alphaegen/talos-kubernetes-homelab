@@ -22,6 +22,9 @@ watering schedule. The main entities:
   `input_number.rainbird_zone_N_minuten_<1-2>` (two start times with their
   minutes; 0 switches a time off), and `input_boolean.rainbird_pauze_zone_N`
 - `input_datetime.rainbird_gestopt` (when Stop was last pressed)
+- `input_number.rainbird_regen_drempel` (skip when at least this much rain is
+  expected; 0 is off, 3 mm on the first start) and
+  `sensor.rainbird_regen_verwacht` (Met.no's rain for the next 24 hours)
 - `sensor.rainbird_status`, `sensor.rainbird_active_zone`,
   `sensor.rainbird_volgende_beurt` (with the zone in its `zone` attribute) and
   `binary_sensor.rainbird_bezig` (Dutch, with the zone names)
@@ -44,8 +47,14 @@ so the grass can run 5 minutes twice on Monday and Thursday while the drip
 line runs every evening. `automation.rainbird_schema` has a trigger per start
 time and, while Automatisch sproeien is on, starts that zone for its minutes
 on the zone's days. A start is skipped, and logged with why, when the zone is
-paused (`gepauzeerd`), the rain sensor reports rain (`regen gemeten`) or a
-rain delay is set (`regenpauze`).
+paused (`gepauzeerd`), the rain sensor reports rain (`regen gemeten`), a
+rain delay is set (`regenpauze`) or Met.no expects at least the rain threshold
+in the next 24 hours (`regen verwacht (4,5 mm)`). The forecast is the hourly
+one of `weather.forecast_home`, summed every 30 minutes into
+`sensor.rainbird_regen_verwacht`; when it cannot be fetched the sensor is
+unavailable and the schedule waters as usual. The Tuin view shows the
+expected rain as a badge, the threshold under Regenpauze, and the status card
+adds "regen verwacht" to a next start within 24 hours that would be skipped.
 
 The controller runs one zone at a time, so the automation is queued: a start
 that coincides with another, or falls while a zone runs (also one started by
@@ -199,9 +208,19 @@ switches their own toggles.
 
 | Melding | When |
 |---|---|
-| `afval` | 19:00 the evening before a pickup, e.g. "GFT moet morgen aan straat!" |
-| `aircofilter` | When an airco filter drops below 10% life |
+| `afval` | 19:00 the evening before a pickup, e.g. "GFT moet morgen aan straat!", with a **Staat buiten** button; again at 21:30 when nobody tapped it |
+| `aircofilter` | When an airco filter drops below 10% life, with a **Schoongemaakt** button; again every evening at 20:00 until someone taps it |
 | `tuin` | When a Rain Bird zone does not start |
+
+The script sends through the legacy `notify.mobile_app_<phone>` actions,
+because tags and buttons need their `data` field. A notification with a button
+carries a tag; tapping the button on one phone (a
+`mobile_app_notification_action` event) records it and runs
+`script.melding_wissen`, which clears that tag from every phone. The bin
+confirmation is `input_datetime.melding_afval_bevestigd`; the filter ones are
+`input_boolean.aircofilter_<boven|beneden>_schoongemaakt`, which stay on until
+the filter life goes back above 10% (reset on the unit or in the LG app), so
+the next drop warns again.
 
 New helpers start off. To add a notification, add its helpers, a toggle in
 each person's section of `dashboards/view-meldingen.yaml`, and call the script

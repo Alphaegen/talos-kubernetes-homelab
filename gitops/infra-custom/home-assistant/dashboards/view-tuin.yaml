@@ -34,6 +34,17 @@ badges:
       - condition: numeric_state
         entity: number.rain_bird_controller_rain_delay
         above: 0
+  # Met.no's rain for the next 24 hours, only when some is expected.
+  - type: entity
+    entity: sensor.rainbird_regen_verwacht
+    name: Regen verwacht
+    show_name: true
+    icon: mdi:weather-rainy
+    color: blue
+    visibility:
+      - condition: numeric_state
+        entity: sensor.rainbird_regen_verwacht
+        above: 0
 
 sections:
   - type: grid
@@ -387,14 +398,27 @@ sections:
           Tik op een zone om zijn dagen en tijden te kiezen. Vallen twee beurten
           samen, dan wacht de ene tot de andere klaar is. Met
           <ha-icon icon="mdi:pause"></ha-icon> sla je een zone een tijdje over en
-          blijven zijn dagen en tijden bewaard. Bij regen of een regenpauze gaat
-          een beurt niet door.
+          blijven zijn dagen en tijden bewaard. Bij regen, een regenpauze of
+          als er de komende 24 uur minstens zoveel regen verwacht wordt als
+          hieronder ingesteld (0 is uit) gaat een beurt niet door.
       # The controller's own rain delay: no watering for this many days,
       # also not by its own programs.
       - type: tile
         entity: number.rain_bird_controller_rain_delay
         name: Regenpauze
         icon: mdi:timer-pause-outline
+        color: blue
+        grid_options:
+          columns: full
+        features_position: inline
+        features:
+          - type: numeric-input
+            style: buttons
+      # Skip a start when Met.no expects this much rain in the next 24 hours.
+      - type: tile
+        entity: input_number.rainbird_regen_drempel
+        name: Overslaan bij regen vanaf
+        icon: mdi:weather-rainy
         color: blue
         grid_options:
           columns: full

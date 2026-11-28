@@ -23,6 +23,15 @@ input_boolean:
     name: Airco boven afkoelfase voltooid
     icon: mdi:snowflake-check
 
+  # Set by the "Schoongemaakt" button of the low filter notification, cleared
+  # when the filter life goes back above 10%.
+  aircofilter_boven_schoongemaakt:
+    name: Aircofilter boven schoongemaakt
+    icon: mdi:air-filter
+  aircofilter_beneden_schoongemaakt:
+    name: Aircofilter beneden schoongemaakt
+    icon: mdi:air-filter
+
 input_number:
   airco_beneden_maintenance_fan_level:
     name: Airco beneden onderhoudsventilatorniveau
@@ -566,28 +575,93 @@ automation:
           pull_down_entity: input_boolean.airco_boven_pull_down_complete
           maintenance_fan_level_entity: input_number.airco_boven_maintenance_fan_level
 
+  # Below 10% filter life: a notification with a "Schoongemaakt" button, and
+  # again every evening at 20:00 until someone taps it. The confirmation
+  # holds until the filter life goes back above 10% (reset on the unit or in
+  # the LG app), so a later drop warns again.
   - alias: Airco - Waarschuw bij lage filterlevensduur
     id: airco_notify_low_filter_life
-    mode: parallel
-    max: 2
+    mode: queued
+    max: 5
     triggers:
       - trigger: numeric_state
         entity_id:
           - sensor.airco_beneden_filter_remaining_life
           - sensor.airco_boven_filter_remaining_life
         below: 10
+      - trigger: time
+        at: "20:00:00"
     variables:
-      airco_name: >-
-        {{ 'Airco boven'
-           if trigger.entity_id == 'sensor.airco_boven_filter_remaining_life'
-           else 'Airco beneden' }}
+      kamers: >-
+        {% set alle = ['boven', 'beneden'] %}
+        {% set kandidaten = alle if trigger.platform == 'time'
+             else [trigger.entity_id.split('_')[1]] %}
+        {% set ns = namespace(lijst=[]) %}
+        {% for kamer in kandidaten
+             if has_value('sensor.airco_' ~ kamer ~ '_filter_remaining_life')
+             and states('sensor.airco_' ~ kamer ~ '_filter_remaining_life') | float(100) < 10
+             and is_state('input_boolean.aircofilter_' ~ kamer ~ '_schoongemaakt', 'off') %}
+          {% set ns.lijst = ns.lijst + [kamer] %}
+        {% endfor %}
+        {{ ns.lijst }}
+    conditions:
+      - condition: template
+        value_template: "{{ kamers | count > 0 }}"
     actions:
       # Only to the people who have this switched on (packages/meldingen.yaml).
-      - action: script.melding_versturen
+      - repeat:
+          for_each: "{{ kamers }}"
+          sequence:
+            - action: script.melding_versturen
+              data:
+                melding: aircofilter
+                titel: Aircofilter bijna op
+                bericht: >-
+                  Airco {{ repeat.item }} heeft nog
+                  {{ states('sensor.airco_' ~ repeat.item ~ '_filter_remaining_life')
+                     | float(0) | round(0) | int }}%
+                  filterlevensduur. Maak het filter schoon.
+                tag: "aircofilter_{{ repeat.item }}"
+                knoppen:
+                  - action: "AIRCOFILTER_{{ repeat.item | upper }}_SCHOON"
+                    title: Schoongemaakt
+
+  - alias: Airco - Filter schoongemaakt
+    id: airco_filter_schoongemaakt
+    mode: queued
+    triggers:
+      - trigger: event
+        event_type: mobile_app_notification_action
+        event_data:
+          action: AIRCOFILTER_BOVEN_SCHOON
+        id: boven
+      - trigger: event
+        event_type: mobile_app_notification_action
+        event_data:
+          action: AIRCOFILTER_BENEDEN_SCHOON
+        id: beneden
+    actions:
+      - action: input_boolean.turn_on
+        target:
+          entity_id: "input_boolean.aircofilter_{{ trigger.id }}_schoongemaakt"
+      - action: script.melding_wissen
         data:
-          melding: aircofilter
-          titel: Aircofilter bijna op
-          bericht: >-
-            {{ airco_name }} heeft nog
-            {{ trigger.to_state.state | float(0) | round(0) | int }}%
-            filterlevensduur. Maak het filter schoon.
+          tag: "aircofilter_{{ trigger.id }}"
+
+  # A reset filter (back above 10%) clears the confirmation.
+  - alias: Airco - Filter weer vol
+    id: airco_filter_weer_vol
+    mode: queued
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.airco_boven_filter_remaining_life
+        above: 10
+        id: boven
+      - trigger: numeric_state
+        entity_id: sensor.airco_beneden_filter_remaining_life
+        above: 10
+        id: beneden
+    actions:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: "input_boolean.aircofilter_{{ trigger.id }}_schoongemaakt"

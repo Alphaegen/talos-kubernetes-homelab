@@ -117,7 +117,7 @@ spec:
             timeoutSeconds: 5
             failureThreshold: 6
         - name: configure-qbittorrent-vpn
-          image: sxyzy1016/qbittorrent-enhanced-edition:release-5.2.4.10
+          image: sxyzy1016/qbittorrent-enhanced-edition:release-5.3.1.10
           resources:
             requests:
               cpu: 10m
@@ -156,7 +156,7 @@ spec:
             - { name: config, mountPath: /config }
       containers:
         - name: qb
-          image: sxyzy1016/qbittorrent-enhanced-edition:release-5.2.4.10
+          image: sxyzy1016/qbittorrent-enhanced-edition:release-5.3.1.10
           resources:
             requests:
               cpu: 100m

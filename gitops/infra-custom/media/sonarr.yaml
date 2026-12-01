@@ -19,7 +19,7 @@ spec:
         - name: sonarr
           # Develop (beta) branch, v5. Its database migration is one-way: going
           # back to v4 means restoring the config volume from a backup.
-          image: lscr.io/linuxserver/sonarr:develop-5.0.0.2997-ls210
+          image: lscr.io/linuxserver/sonarr:develop-5.0.0.3041-ls213
           resources:
             requests:
               cpu: 50m

@@ -150,8 +150,8 @@ block in `helm-values.yaml` registers it in YAML mode for every user. The
 
 | View | Contents |
 |---|---|
-| Thuis | Weather, this week's waste pickups, today's solar, usage, export and import, Woonkamer lamp switch, both airco units with filter life and automation toggle, the Tuin status card with Stop while watering |
-| Energie | The energy dashboard cards: distribution, live power, electricity, solar, gas, water, devices, self-sufficiency |
+| Thuis | Weather, this week's waste pickups, today's solar, usage, export, import, gas and water, today's costs and solar savings, Woonkamer lamp switch, both airco units with filter life and automation toggle, the Tuin status card with Stop while watering |
+| Energie | The energy dashboard cards: distribution, live power, today's costs with the tariffs, electricity, solar, gas, water, devices, self-sufficiency |
 | Klimaat | Per room, in groups: the unit (mode, target, fan, both louvre directions), functions (ionizer, display light, jet mode while cooling), the automation with its settings while it is on (day and night maxima, night period, maintenance fan level), and filter and power use |
 | Tuin | What runs now with Stop, the zones to start by hand (pop-up per zone with the minutes) and the log per day; next to it the automatic schedule, a row per zone with a pop-up for its days, two start times with minutes, and pause, plus the rain delay. The log pop-up has the last 50 and the full history |
 | Meldingen | The viewer's own notification toggles (see below) |
@@ -229,16 +229,49 @@ with the new key. To add a person, add their helpers, their phone under
 
 ### Energy today
 
-`packages/energie.yaml` adds today's electricity totals for the Thuis view:
+`packages/energie.yaml` adds today's totals for the Thuis view:
 `sensor.zon_opgewekt_vandaag`, `sensor.stroomverbruik_vandaag`,
 `sensor.stroom_teruggeleverd_vandaag` and `sensor.stroom_afgenomen_vandaag`
-(kWh), plus `sensor.stroomverbruik_nu` (W, P1 power plus solar output) for
-the usage badge. The P1 meter only reports lifetime totals, so every 15
+(kWh, the last two with `normaal` and `dal` attributes),
+`sensor.gas_verbruikt_vandaag` (m³) and `sensor.water_verbruikt_vandaag`
+(L), plus `sensor.stroomverbruik_nu` (W, P1 power plus solar output) for
+the usage badge. The meters only report lifetime totals, so every 15
 minutes, and just after midnight, `sensor.stroom_beginstand_vandaag` looks up
 the meter readings at midnight in the recorder's 5-minute statistics. The
 day totals are the current readings minus those. Solar comes from the Growatt
 day total, which resets a minute after midnight. Usage is import plus solar
 minus export.
+
+### Prices and costs
+
+The contract's tariffs sit in one `variables` block in
+`packages/energie.yaml`; change them there when the contract changes. From
+them come:
+
+- `sensor.stroomprijs` (EUR/kWh, by the meter's tariff: 1 is dal, 2
+  normaal), `sensor.terugleververgoeding` (EUR/kWh) and `sensor.gasprijs`
+  (EUR/m³). Thuisvoordeel (10% off the electricity supply rate) is in the
+  electricity price.
+- `sensor.stroomkosten_vandaag`, `sensor.gaskosten_vandaag` and their sum
+  `sensor.energiekosten_vandaag`, the fixed costs of the day included (the
+  `vast` attribute).
+- `sensor.zon_bespaard_vandaag`: the solar power used in the house at the
+  import price, plus what the export earns, minus the feed-in costs of the
+  day. `sensor.zon_bespaard_zonder_saldering_vandaag` is the same day under
+  the 2027 rules.
+
+Saldering ends on 1 January 2027, and the sensors switch by themselves: until
+then an exported kWh earns what it would have cost to import it and the
+feed-in costs are a fixed amount per day (for the 4,251 to 4,500 kWh export
+bracket), so on a dark day the solar savings are negative. From 2027 an
+exported kWh earns the compensation minus the per-kWh feed-in costs. Not
+modelled: the rate for exporting more than was imported over the year.
+
+The Energy dashboard's own costs (the energy cards, per day, week or month)
+need the price sensors set once under **Settings → Dashboards → Energy**:
+for the grid `sensor.stroomprijs` as the import price and
+`sensor.terugleververgoeding` as the export price, for gas
+`sensor.gasprijs`. Water has no price yet.
 
 New or changed packages are not picked up by a running Home Assistant: run
 **Developer tools → YAML → Template entities** (or restart) after Argo CD

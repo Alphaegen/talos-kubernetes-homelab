@@ -46,6 +46,56 @@ sections:
         name: Net
         icon: mdi:transmission-tower
 
+  # Today's costs, the solar savings with and without saldering, and the
+  # contract prices (packages/energie.yaml). The energy cards above show the
+  # costs of other days once the price sensors are set in the Energy settings.
+  - type: grid
+    cards:
+      - type: heading
+        heading: Kosten vandaag
+        icon: mdi:currency-eur
+      - type: tile
+        entity: sensor.stroomkosten_vandaag
+        name: Stroom
+        icon: mdi:flash
+        color: teal
+      - type: tile
+        entity: sensor.gaskosten_vandaag
+        name: Gas
+        icon: mdi:fire
+        color: deep-orange
+      - type: tile
+        entity: sensor.zon_bespaard_vandaag
+        name: Bespaard met zon
+        icon: mdi:solar-power-variant
+        color: amber
+      - type: tile
+        entity: sensor.zon_bespaard_zonder_saldering_vandaag
+        name: Zonder saldering
+        icon: mdi:solar-power-variant-outline
+        color: amber
+      - type: markdown
+        grid_options:
+          columns: full
+        content: |
+          {% set p = states.sensor.stroomprijs.attributes %}
+          {% set g = states.sensor.gasprijs %}
+          {% set z = states.sensor.zon_bespaard_vandaag.attributes %}
+          {% macro eur(x, n=3) %}€ {{ ('%.*f' | format(n, x | float(0))) | replace('.', ',') }}{% endmacro %}
+          | Tarief | Prijs |
+          |:--|--:|
+          | Stroom normaal{{ ' (nu)' if p.tarief == 'normaal' }} | {{ eur(p.normaal) }}/kWh |
+          | Stroom dal{{ ' (nu)' if p.tarief == 'dal' }} | {{ eur(p.dal) }}/kWh |
+          | Teruglevering{{ ' (saldering)' if z.saldering }} | {{ eur(states('sensor.terugleververgoeding')) }}/kWh |
+          | Gas | {{ eur(g.state) }}/m³ |
+          | Vast per dag, stroom | {{ eur(p.vast_per_dag, 2) }} |
+          | Vast per dag, gas | {{ eur(g.attributes.vast_per_dag, 2) }} |
+
+          Vandaag {{ eur(z.zelf_gebruikt, 2) }} aan zelf gebruikte zonnestroom
+          ({{ ('%.1f' | format(z.zelf_gebruikt_kwh | float(0))) | replace('.', ',') }} kWh)
+          en {{ eur(z.teruglevering, 2) }} aan teruglevering{{
+          (', min ' ~ eur(z.terugleverkosten, 2) ~ ' terugleverkosten') if z.terugleverkosten }}.
+
   - type: grid
     cards:
       - type: heading

@@ -1,8 +1,10 @@
-# Today's electricity totals for the "Energie nu" block and the usage badge on
-# the Thuis dashboard. The P1 meter only reports lifetime totals, so the
-# meter readings at midnight are looked up in the recorder's statistics; that
-# is right straight after a restart or reload, unlike a utility_meter, which
-# would only count from the moment it was created.
+# Today's electricity, gas and water totals, the contract tariffs and what
+# today costs and what the solar panels saved, for the "Energie vandaag" and
+# "Kosten vandaag" blocks and the usage badge on the Thuis dashboard. The
+# meters only report lifetime totals, so the meter readings at midnight are
+# looked up in the recorder's statistics; that is right straight after a
+# restart or reload, unlike a utility_meter, which would only count from the
+# moment it was created.
 template:
   - triggers:
       - trigger: homeassistant
@@ -22,13 +24,20 @@ template:
           statistic_ids:
             - sensor.p1_meter_energy_import
             - sensor.p1_meter_energy_export
+            - sensor.p1_meter_energy_import_tariff_1
+            - sensor.p1_meter_energy_import_tariff_2
+            - sensor.p1_meter_energy_export_tariff_1
+            - sensor.p1_meter_energy_export_tariff_2
+            - sensor.gas_meter_gas_2
+            - sensor.watermeter_total_water_usage
           start_time: "{{ today_at() }}"
           period: 5minute
           types: [change, state]
         response_variable: stats
       # Reading at midnight = the last 5-minute reading minus today's change.
       # Without rows yet (just after midnight) the current reading is the
-      # start; without a response the sensor keeps its last values.
+      # start; without a response the sensor keeps its last values. Tariff 1
+      # is dal, tariff 2 normaal.
       - variables:
           beginstand: >-
             {% if stats is not defined or stats.statistics is not defined %}
@@ -36,7 +45,13 @@ template:
             {% else %}
               {% set ns = namespace(b={}) %}
               {% for key, id in [('afgenomen', 'sensor.p1_meter_energy_import'),
-                                 ('teruggeleverd', 'sensor.p1_meter_energy_export')] %}
+                                 ('teruggeleverd', 'sensor.p1_meter_energy_export'),
+                                 ('afgenomen_dal', 'sensor.p1_meter_energy_import_tariff_1'),
+                                 ('afgenomen_normaal', 'sensor.p1_meter_energy_import_tariff_2'),
+                                 ('teruggeleverd_dal', 'sensor.p1_meter_energy_export_tariff_1'),
+                                 ('teruggeleverd_normaal', 'sensor.p1_meter_energy_export_tariff_2'),
+                                 ('gas', 'sensor.gas_meter_gas_2'),
+                                 ('water', 'sensor.watermeter_total_water_usage')] %}
                 {% set rows = stats.statistics.get(id, []) %}
                 {% set b = (rows | last).state - (rows | map(attribute='change') | sum)
                      if rows else states(id) | float(none) %}
@@ -45,12 +60,15 @@ template:
               {{ ns.b }}
             {% endif %}
     sensor:
+      # Holds the gas and water readings too; the name stays, as it is the
+      # entity id.
       - name: Stroom beginstand vandaag
         unique_id: stroom_beginstand_vandaag
         icon: mdi:counter
         # The date the readings belong to.
         state: >-
           {{ now().date().isoformat() if beginstand is not none else this.state }}
+        # Each reading, or its last value when it could not be looked up.
         attributes:
           afgenomen: >-
             {{ beginstand.afgenomen if beginstand is not none and beginstand.afgenomen is number
@@ -58,6 +76,24 @@ template:
           teruggeleverd: >-
             {{ beginstand.teruggeleverd if beginstand is not none and beginstand.teruggeleverd is number
                else this.attributes.get('teruggeleverd') }}
+          afgenomen_dal: >-
+            {{ beginstand.afgenomen_dal if beginstand is not none and beginstand.afgenomen_dal is number
+               else this.attributes.get('afgenomen_dal') }}
+          afgenomen_normaal: >-
+            {{ beginstand.afgenomen_normaal if beginstand is not none and beginstand.afgenomen_normaal is number
+               else this.attributes.get('afgenomen_normaal') }}
+          teruggeleverd_dal: >-
+            {{ beginstand.teruggeleverd_dal if beginstand is not none and beginstand.teruggeleverd_dal is number
+               else this.attributes.get('teruggeleverd_dal') }}
+          teruggeleverd_normaal: >-
+            {{ beginstand.teruggeleverd_normaal if beginstand is not none and beginstand.teruggeleverd_normaal is number
+               else this.attributes.get('teruggeleverd_normaal') }}
+          gas: >-
+            {{ beginstand.gas if beginstand is not none and beginstand.gas is number
+               else this.attributes.get('gas') }}
+          water: >-
+            {{ beginstand.water if beginstand is not none and beginstand.water is number
+               else this.attributes.get('water') }}
 
   - sensor:
       - name: Stroom afgenomen vandaag
@@ -71,6 +107,16 @@ template:
         availability: >-
           {{ is_number(states('sensor.p1_meter_energy_import'))
              and state_attr('sensor.stroom_beginstand_vandaag', 'afgenomen') is number }}
+        # Per tariff, for the costs.
+        attributes:
+          normaal: >-
+            {% set b = state_attr('sensor.stroom_beginstand_vandaag', 'afgenomen_normaal') %}
+            {{ [states('sensor.p1_meter_energy_import_tariff_2') | float(b) - b, 0] | max | round(3)
+               if b is number else 0 }}
+          dal: >-
+            {% set b = state_attr('sensor.stroom_beginstand_vandaag', 'afgenomen_dal') %}
+            {{ [states('sensor.p1_meter_energy_import_tariff_1') | float(b) - b, 0] | max | round(3)
+               if b is number else 0 }}
 
       - name: Stroom teruggeleverd vandaag
         unique_id: stroom_teruggeleverd_vandaag
@@ -83,6 +129,15 @@ template:
         availability: >-
           {{ is_number(states('sensor.p1_meter_energy_export'))
              and state_attr('sensor.stroom_beginstand_vandaag', 'teruggeleverd') is number }}
+        attributes:
+          normaal: >-
+            {% set b = state_attr('sensor.stroom_beginstand_vandaag', 'teruggeleverd_normaal') %}
+            {{ [states('sensor.p1_meter_energy_export_tariff_2') | float(b) - b, 0] | max | round(3)
+               if b is number else 0 }}
+          dal: >-
+            {% set b = state_attr('sensor.stroom_beginstand_vandaag', 'teruggeleverd_dal') %}
+            {{ [states('sensor.p1_meter_energy_export_tariff_1') | float(b) - b, 0] | max | round(3)
+               if b is number else 0 }}
 
       # The Growatt day total resets about a minute after midnight and is
       # sometimes briefly unavailable in the night: before its reset it counts
@@ -132,3 +187,248 @@ template:
           vandaag: >-
             {% set v = states('sensor.stroomverbruik_vandaag') %}
             {{ '%.1f kWh vandaag' | format(v | float) if is_number(v) else '' }}
+
+      - name: Gas verbruikt vandaag
+        unique_id: gas_verbruikt_vandaag
+        icon: mdi:fire
+        unit_of_measurement: m³
+        device_class: gas
+        state: >-
+          {% set b = state_attr('sensor.stroom_beginstand_vandaag', 'gas') %}
+          {{ [states('sensor.gas_meter_gas_2') | float - b, 0] | max | round(2) }}
+        availability: >-
+          {{ is_number(states('sensor.gas_meter_gas_2'))
+             and state_attr('sensor.stroom_beginstand_vandaag', 'gas') is number }}
+
+      # In litres: a day is a few hundred at most.
+      - name: Water verbruikt vandaag
+        unique_id: water_verbruikt_vandaag
+        icon: mdi:water
+        unit_of_measurement: L
+        device_class: water
+        state: >-
+          {% set b = state_attr('sensor.stroom_beginstand_vandaag', 'water') %}
+          {{ ([states('sensor.watermeter_total_water_usage') | float - b, 0] | max * 1000) | round(0) }}
+        availability: >-
+          {{ is_number(states('sensor.watermeter_total_water_usage'))
+             and state_attr('sensor.stroom_beginstand_vandaag', 'water') is number }}
+
+
+  # The contract's prices and what today costs and the panels saved, worked
+  # out once per change of the day totals or the meter's tariff.
+  - triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: event
+        event_type: event_template_reloaded
+      # Also fires when only their per-tariff attributes change.
+      - trigger: state
+        entity_id:
+          - sensor.p1_meter_tariff
+          - sensor.stroom_afgenomen_vandaag
+          - sensor.stroom_teruggeleverd_vandaag
+          - sensor.zon_opgewekt_vandaag
+          - sensor.gas_verbruikt_vandaag
+      # A new day, and on 1 January 2027 the end of saldering.
+      - trigger: time
+        at: "00:00:00"
+    actions:
+      # The contract's tariffs, in euro including btw unless noted, as the
+      # supplier's app lists them (December 2026). Change them here when the
+      # contract changes. Not modelled: the 0.15 per kWh (no btw) for what is
+      # exported beyond what was imported over the whole year, as the netting
+      # is per year.
+      - variables:
+          tarieven:
+            # Electricity, per kWh: supply (normaal and dal) and energy tax.
+            stroom_levering_normaal: 0.1642
+            stroom_levering_dal: 0.16178
+            energiebelasting_stroom: 0.11085
+            # Thuisvoordeel: a discount on the electricity supply rate after
+            # netting (not on taxes or grid costs), paid out once a year.
+            thuisvoordeel: 0.10
+            # Electricity, per day: fixed supply, the grid operator (3x25A)
+            # and the energy tax reduction.
+            stroom_vaste_levering: 0.39423
+            stroom_netbeheer: 1.3097
+            vermindering_energiebelasting: 1.72317
+            # While saldering lasts: feed-in costs per day, for 4,251 to
+            # 4,500 kWh exported a year.
+            terugleverkosten_per_dag: 1.55821
+            # From 2027, per kWh exported (no btw on the compensation).
+            terugleververgoeding_2027: 0.06785
+            terugleverkosten_2027: 0.06535
+            # Gas, per m³: supply (gas region 1) and energy tax; per day:
+            # fixed supply and the grid operator.
+            gas_levering: 0.64433
+            energiebelasting_gas: 0.7268
+            gas_vaste_levering: 0.29557
+            gas_netbeheer: 0.73048
+          # Saldering (netting export against import) ends on 1 January 2027.
+          saldering: "{{ now().year < 2027 }}"
+          # Meter tariff 1 is dal, 2 normaal.
+          tarief: "{{ 'dal' if states('sensor.p1_meter_tariff') == '1' else 'normaal' }}"
+      # Each step only uses what the steps before it set.
+      - variables:
+          prijs:
+            normaal: >-
+              {{ tarieven.stroom_levering_normaal * (1 - tarieven.thuisvoordeel)
+                 + tarieven.energiebelasting_stroom }}
+            dal: >-
+              {{ tarieven.stroom_levering_dal * (1 - tarieven.thuisvoordeel)
+                 + tarieven.energiebelasting_stroom }}
+          # Without saldering an exported kWh earns the compensation minus
+          # the feed-in costs, at either tariff.
+          vergoeding_zonder_saldering: >-
+            {{ tarieven.terugleververgoeding_2027 - tarieven.terugleverkosten_2027 }}
+          stroom_vast: >-
+            {{ tarieven.stroom_vaste_levering + tarieven.stroom_netbeheer
+               - tarieven.vermindering_energiebelasting
+               + (tarieven.terugleverkosten_per_dag if saldering else 0) }}
+          gasprijs: "{{ tarieven.gas_levering + tarieven.energiebelasting_gas }}"
+          gas_vast: "{{ tarieven.gas_vaste_levering + tarieven.gas_netbeheer }}"
+          af:
+            normaal: "{{ state_attr('sensor.stroom_afgenomen_vandaag', 'normaal') | float(0) }}"
+            dal: "{{ state_attr('sensor.stroom_afgenomen_vandaag', 'dal') | float(0) }}"
+          terug:
+            normaal: "{{ state_attr('sensor.stroom_teruggeleverd_vandaag', 'normaal') | float(0) }}"
+            dal: "{{ state_attr('sensor.stroom_teruggeleverd_vandaag', 'dal') | float(0) }}"
+          gas: "{{ states('sensor.gas_verbruikt_vandaag') | float(0) }}"
+          zon: "{{ states('sensor.zon_opgewekt_vandaag') | float(0) }}"
+      - variables:
+          prijs_nu: "{{ prijs[tarief] }}"
+          vergoeding:
+            normaal: "{{ prijs.normaal if saldering else vergoeding_zonder_saldering }}"
+            dal: "{{ prijs.dal if saldering else vergoeding_zonder_saldering }}"
+          terug_kwh: "{{ terug.normaal + terug.dal }}"
+          # With saldering an exported kWh is worth what it would have cost to
+          # import it.
+          terug_met_saldering: "{{ terug.normaal * prijs.normaal + terug.dal * prijs.dal }}"
+      - variables:
+          stroomkosten: >-
+            {{ af.normaal * prijs.normaal + af.dal * prijs.dal
+               - terug.normaal * vergoeding.normaal - terug.dal * vergoeding.dal + stroom_vast }}
+          gaskosten: "{{ gas * gasprijs + gas_vast }}"
+          # The solar power used in the house did not have to be imported. It
+          # is valued at the tariffs it was exported at (the panels produce
+          # at the same hours), or the current one before any export.
+          zelf_kwh: "{{ [zon - terug_kwh, 0] | max }}"
+          zelf_waarde: >-
+            {{ [zon - terug_kwh, 0] | max
+               * (terug_met_saldering / terug_kwh if terug_kwh > 0 else prijs_nu) }}
+      - variables:
+          # The feed-in costs per day count against the panels, so a dark day
+          # under saldering comes out negative.
+          bespaard_met_saldering: >-
+            {{ zelf_waarde + terug_met_saldering - tarieven.terugleverkosten_per_dag }}
+          bespaard_zonder_saldering: "{{ zelf_waarde + terug_kwh * vergoeding_zonder_saldering }}"
+    sensor:
+      # The grid price entity in the Energy dashboard.
+      - name: Stroomprijs
+        unique_id: stroomprijs
+        icon: mdi:transmission-tower-import
+        unit_of_measurement: EUR/kWh
+        state: "{{ prijs_nu | round(5) }}"
+        attributes:
+          tarief: "{{ tarief }}"
+          normaal: "{{ prijs.normaal | round(5) }}"
+          dal: "{{ prijs.dal | round(5) }}"
+          # The fixed costs of a day, feed-in costs included while saldering
+          # lasts; the Energy dashboard's daily fixed cost.
+          vast_per_dag: "{{ stroom_vast | round(5) }}"
+
+      # What an exported kWh earns: the export price entity in the Energy
+      # dashboard.
+      - name: Terugleververgoeding
+        unique_id: terugleververgoeding
+        icon: mdi:transmission-tower-export
+        unit_of_measurement: EUR/kWh
+        state: "{{ vergoeding[tarief] | round(5) }}"
+        attributes:
+          saldering: "{{ saldering }}"
+
+      # The gas price entity in the Energy dashboard.
+      - name: Gasprijs
+        unique_id: gasprijs
+        icon: mdi:fire
+        unit_of_measurement: EUR/m³
+        state: "{{ gasprijs | round(5) }}"
+        attributes:
+          vast_per_dag: "{{ gas_vast | round(5) }}"
+
+      # Today's costs include the fixed costs of the day. `regel` is the
+      # detail line on the Thuis dashboard. With saldering an exported kWh
+      # pays for an imported one, so electricity can go below zero.
+      - name: Stroomkosten vandaag
+        unique_id: stroomkosten_vandaag
+        icon: mdi:flash
+        unit_of_measurement: EUR
+        device_class: monetary
+        state: "{{ stroomkosten | round(2) }}"
+        availability: >-
+          {{ is_number(states('sensor.stroom_afgenomen_vandaag'))
+             and is_number(states('sensor.stroom_teruggeleverd_vandaag')) }}
+        attributes:
+          vast: "{{ stroom_vast | round(2) }}"
+          regel: >-
+            {% set kwh = af.normaal + af.dal - (terug_kwh if saldering else 0) %}
+            {{ ('%.1f kWh' | format(kwh)) | replace('.', ',') ~ (' netto' if saldering else '')
+               ~ ' · € ' ~ ('%.3f' | format(prijs_nu)) | replace('.', ',') ~ '/kWh' }}
+
+      - name: Gaskosten vandaag
+        unique_id: gaskosten_vandaag
+        icon: mdi:fire
+        unit_of_measurement: EUR
+        device_class: monetary
+        state: "{{ gaskosten | round(2) }}"
+        availability: "{{ is_number(states('sensor.gas_verbruikt_vandaag')) }}"
+        attributes:
+          vast: "{{ gas_vast | round(2) }}"
+          regel: >-
+            {{ ('%.2f m³' | format(gas)) | replace('.', ',')
+               ~ ' · € ' ~ ('%.3f' | format(gasprijs)) | replace('.', ',') ~ '/m³' }}
+
+      - name: Energiekosten vandaag
+        unique_id: energiekosten_vandaag
+        icon: mdi:cash
+        unit_of_measurement: EUR
+        device_class: monetary
+        state: "{{ (stroomkosten + gaskosten) | round(2) }}"
+        availability: >-
+          {{ is_number(states('sensor.stroom_afgenomen_vandaag'))
+             and is_number(states('sensor.stroom_teruggeleverd_vandaag'))
+             and is_number(states('sensor.gas_verbruikt_vandaag')) }}
+
+      # What the panels saved today under this year's rules.
+      - name: Zon bespaard vandaag
+        unique_id: zon_bespaard_vandaag
+        icon: mdi:solar-power-variant
+        unit_of_measurement: EUR
+        device_class: monetary
+        state: >-
+          {{ (bespaard_met_saldering if saldering else bespaard_zonder_saldering) | round(2) }}
+        availability: "{{ is_number(states('sensor.stroom_teruggeleverd_vandaag')) }}"
+        attributes:
+          saldering: "{{ saldering }}"
+          zelf_gebruikt_kwh: "{{ zelf_kwh | round(2) }}"
+          zelf_gebruikt: "{{ zelf_waarde | round(2) }}"
+          teruglevering: >-
+            {{ (terug_met_saldering if saldering
+                else terug_kwh * vergoeding_zonder_saldering) | round(2) }}
+          terugleverkosten: "{{ tarieven.terugleverkosten_per_dag if saldering else 0 }}"
+          regel: >-
+            {% if saldering %}
+              {{ 'Zonder saldering € ' ~ ('%.2f' | format(bespaard_zonder_saldering)) | replace('.', ',') }}
+            {% else %}
+              {{ ('%.1f kWh zelf gebruikt' | format(zelf_kwh)) | replace('.', ',') }}
+            {% endif %}
+
+      # The same day under the rules from 2027, to compare while saldering
+      # lasts.
+      - name: Zon bespaard zonder saldering vandaag
+        unique_id: zon_bespaard_zonder_saldering_vandaag
+        icon: mdi:solar-power-variant-outline
+        unit_of_measurement: EUR
+        device_class: monetary
+        state: "{{ bespaard_zonder_saldering | round(2) }}"
+        availability: "{{ is_number(states('sensor.stroom_teruggeleverd_vandaag')) }}"

@@ -201,6 +201,115 @@ sections:
         tap_action:
           action: navigate
           navigation_path: /dashboard-thuis/energie
+      - type: tile
+        entity: sensor.gas_verbruikt_vandaag
+        name: Gas verbruikt
+        icon: mdi:fire
+        color: deep-orange
+        grid_options:
+          columns: 6
+        tap_action:
+          action: navigate
+          navigation_path: /dashboard-thuis/energie
+      - type: tile
+        entity: sensor.water_verbruikt_vandaag
+        name: Water verbruikt
+        icon: mdi:water
+        color: light-blue
+        grid_options:
+          columns: 6
+        tap_action:
+          action: navigate
+          navigation_path: /dashboard-thuis/energie
+
+  # What today costs and what the panels saved (packages/energie.yaml): the
+  # amount in a pill on the right, the detail line (the `regel` attribute)
+  # underneath, each in the colour of its tile above. Tap for the history.
+  - type: grid
+    cards:
+      - type: heading
+        heading: Kosten vandaag
+        icon: mdi:currency-eur
+        tap_action:
+          action: navigate
+          navigation_path: /dashboard-thuis/energie
+        badges:
+          - type: entity
+            entity: sensor.energiekosten_vandaag
+            show_state: true
+            show_icon: true
+      - type: custom:bubble-card
+        card_type: button
+        button_type: state
+        entity: sensor.stroomkosten_vandaag
+        name: Stroom
+        icon: mdi:flash
+        show_state: true
+        card_layout: large
+        grid_options:
+          columns: full
+        sub_button:
+          - entity: sensor.stroomkosten_vandaag
+            show_icon: false
+            show_state: true
+            show_background: true
+        styles: &kosten-stijl |
+          .bubble-main-icon-container {
+            background-color: rgba(var(--kosten-kleur, 158, 158, 158), 0.22) !important;
+          }
+          .bubble-main-icon {
+            color: rgb(var(--kosten-kleur, 158, 158, 158)) !important;
+          }
+          .bubble-sub-button-1 {
+            background-color: rgba(var(--kosten-kleur, 158, 158, 158), 0.22) !important;
+            font-size: 15px !important;
+            font-weight: 600 !important;
+          }
+          ${(() => {
+            const s = hass.states[entity];
+            const kleur = {
+              'sensor.stroomkosten_vandaag': '0, 150, 136',
+              'sensor.gaskosten_vandaag': '255, 111, 34',
+              'sensor.zon_bespaard_vandaag': '255, 193, 7',
+            }[entity];
+            if (kleur) card.style.setProperty('--kosten-kleur', kleur);
+            const tekst = card.querySelector('.bubble-state');
+            if (tekst && s) tekst.innerText = s.attributes.regel || '';
+            return '';
+          })()}
+      - type: custom:bubble-card
+        card_type: button
+        button_type: state
+        entity: sensor.gaskosten_vandaag
+        name: Gas
+        icon: mdi:fire
+        show_state: true
+        card_layout: large
+        grid_options:
+          columns: full
+        sub_button:
+          - entity: sensor.gaskosten_vandaag
+            show_icon: false
+            show_state: true
+            show_background: true
+        styles: *kosten-stijl
+      # Under saldering the detail line compares with the rules from 2027.
+      - type: custom:bubble-card
+        card_type: button
+        button_type: state
+        entity: sensor.zon_bespaard_vandaag
+        name: Bespaard met zon
+        icon: mdi:solar-power-variant
+        show_state: true
+        card_layout: large
+        grid_options:
+          columns: full
+        sub_button:
+          - entity: sensor.zon_bespaard_vandaag
+            show_icon: false
+            show_state: true
+            show_background: true
+        styles: *kosten-stijl
 
   - type: grid
     cards:

@@ -17,7 +17,7 @@ cd "$repo_root"
 kubernetes_version=${KUBERNETES_VERSION:-$(sed -n 's/^KUBERNETES_VERSION="\${TALOS_KUBERNETES_VERSION:-\([0-9.]*\)}"$/\1/p' generate.sh)}
 
 # renovate: datasource=git-refs depName=https://github.com/datreeio/CRDs-catalog branch=main
-crds_catalog_ref=3e8a8916ca1b7af6464606c2c2f5869dbafa9653
+crds_catalog_ref=b47880ea17febcd167ee477066b2dee882a5c37a
 
 # Kinds with no usable published schema, neither upstream nor in the CRDs catalog.
 skip_kinds=(

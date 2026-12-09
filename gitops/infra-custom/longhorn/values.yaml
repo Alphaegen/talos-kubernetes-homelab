@@ -8,7 +8,15 @@ defaultSettings:
   autoDeletePodWhenVolumeDetachedUnexpectedly: true
   nodeDownPodDeletionPolicy: delete-both-statefulset-and-deployment-pod
   nodeDrainPolicy: block-if-contains-last-replica
-  concurrentReplicaRebuildPerNodeLimit: 1
+  # Replicas resync one by one after every node reboot, so 1 made a Talos
+  # upgrade wait ~15 min per worker. A rebuild roughly doubles the
+  # instance-manager's memory (~250Mi to ~500Mi) on workers at ~80% used, so
+  # stay at 2 rather than the chart default of 5.
+  concurrentReplicaRebuildPerNodeLimit: 2
+  # Hash each snapshot right after it is taken, not only at the weekly
+  # integrity check, so a rebuild can skip the nightly backup snapshot
+  # instead of re-hashing it on both nodes.
+  snapshotDataIntegrityImmediateCheckAfterSnapshotCreation: true
   concurrentVolumeBackupRestorePerNodeLimit: 1
   backupConcurrentLimit: 1
   restoreConcurrentLimit: 1

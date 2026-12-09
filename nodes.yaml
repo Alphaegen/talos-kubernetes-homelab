@@ -19,7 +19,7 @@ network:
 
 install:
   # Official Image Factory schematic used by all four running Talos nodes.
-  image: factory.talos.dev/metal-installer/5199ca37666edc3419ae8e1cfe49bdd89f1b5b2995e0078abaa9d710871b6751@sha256:22c5296497216f2c5899a174cb93d473eb28e452401324b02d851f5c0111c6cf
+  image: factory.talos.dev/metal-installer/5199ca37666edc3419ae8e1cfe49bdd89f1b5b2995e0078abaa9d710871b6751@sha256:50db92e947cd32380c40ed7295d35c82574bc1b30755a2aab94cf270b48e986a
 
 nodes:
   - hostname: rpi-cp-1

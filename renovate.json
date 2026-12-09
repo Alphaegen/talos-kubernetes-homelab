@@ -53,11 +53,21 @@
   },
   "packageRules": [
     {
+      "description": "lscr.io (a proxy for ghcr.io) intermittently fails long tag listings, so look LinuxServer tags up on ghcr.io; manifests keep pulling from lscr.io",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchDepNames": [
+        "lscr.io/linuxserver/**"
+      ],
+      "overridePackageName": "{{{replace '^lscr\\.io/' 'ghcr.io/' depName}}}"
+    },
+    {
       "description": "Parse LinuxServer application and image build versions",
       "matchDatasources": [
         "docker"
       ],
-      "matchPackageNames": [
+      "matchDepNames": [
         "lscr.io/linuxserver/prowlarr",
         "lscr.io/linuxserver/radarr"
       ],
@@ -68,7 +78,7 @@
       "matchDatasources": [
         "docker"
       ],
-      "matchPackageNames": [
+      "matchDepNames": [
         "lscr.io/linuxserver/sonarr"
       ],
       "versioning": "regex:^develop-(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)-ls(?<revision>\\d+)$"
@@ -78,7 +88,7 @@
       "matchDatasources": [
         "docker"
       ],
-      "matchPackageNames": [
+      "matchDepNames": [
         "lscr.io/linuxserver/bazarr"
       ],
       "versioning": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-ls(?<build>\\d+)$"

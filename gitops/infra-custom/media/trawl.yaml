@@ -87,7 +87,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: trawl
-          image: ghcr.io/germondai/trawl:1.13.0
+          image: ghcr.io/germondai/trawl:2.0.0
           env:
             - { name: HOME, value: /tmp }
             - { name: REDIS_URL, value: redis://trawl-redis:6379 }

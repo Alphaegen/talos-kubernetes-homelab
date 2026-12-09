@@ -13,8 +13,11 @@ set -euo pipefail
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$repo_root"
 
-# Schemas follow the cluster version that generate.sh installs.
+# Schemas follow the cluster version that generate.sh installs. Its minor's
+# X.Y.0 schemas are used: APIs don't change in a patch release, and the schema
+# repository can lag a new patch release by weeks.
 kubernetes_version=${KUBERNETES_VERSION:-$(sed -n 's/^KUBERNETES_VERSION="\${TALOS_KUBERNETES_VERSION:-\([0-9.]*\)}"$/\1/p' generate.sh)}
+schema_version=${kubernetes_version%.*}.0
 
 # renovate: datasource=git-refs depName=https://github.com/datreeio/CRDs-catalog branch=main
 crds_catalog_ref=b47880ea17febcd167ee477066b2dee882a5c37a
@@ -255,9 +258,9 @@ done < <(find gitops/infra-custom -name Chart.yaml -not -path '*/charts/*' | sor
 
 # 4. Schema validation of everything rendered above.
 skip=$(IFS=,; printf '%s' "${skip_kinds[*]}")
-run "kubeconform (Kubernetes $kubernetes_version, CRDs catalog ${crds_catalog_ref:0:7})" \
+run "kubeconform (Kubernetes $schema_version, CRDs catalog ${crds_catalog_ref:0:7})" \
   kubeconform -strict -summary -output text \
-  -kubernetes-version "$kubernetes_version" \
+  -kubernetes-version "$schema_version" \
   -schema-location default \
   -schema-location "https://raw.githubusercontent.com/datreeio/CRDs-catalog/$crds_catalog_ref/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json" \
   -skip "$skip" \

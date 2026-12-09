@@ -25,7 +25,7 @@ kyverno test gitops/infra-custom/kyverno/tests/<policy>           # one policy s
 cd gitops/infra-custom/pi5-fan-control && go test ./internal/curve -run TestName
 ```
 
-Talos: `generate.sh` renders client config and per-node machine configs into `output/<hostname>/` from `nodes.yaml` + `patches/`; `apply.sh [hostname]` applies them (context `home-cluster`, `~/.talos/config`). The Kubernetes version used for kubeconform schemas is parsed from `KUBERNETES_VERSION` in `generate.sh`.
+Talos: `generate.sh` renders client config and per-node machine configs into `output/<hostname>/` from `nodes.yaml` + `patches/`; `apply.sh [hostname]` applies them (context `home-cluster`, `~/.talos/config`). kubeconform validates against the `X.Y.0` schemas of the minor in `KUBERNETES_VERSION` from `generate.sh` (the schema repository can lag new patch releases).
 
 ## Architecture
 

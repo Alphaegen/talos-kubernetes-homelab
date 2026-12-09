@@ -22,7 +22,7 @@ spec:
         fsGroup: 999
       containers:
         - name: redis
-          image: redis:8.12.1-alpine
+          image: redis:8.12.2-alpine
           args: ["--appendonly", "no", "--save", ""]
           ports:
             - { name: redis, containerPort: 6379 }

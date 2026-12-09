@@ -70,7 +70,7 @@ monitoring:
 
   prometheus:
     # renovate: datasource=helm depName=kube-prometheus-stack registryUrl=https://prometheus-community.github.io/helm-charts versioning=helm
-    version: "93.11.1"
+    version: "94.6.0"
 
 pi5FanControl:
   enabled: true

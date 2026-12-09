@@ -58,7 +58,7 @@ monitoring:
   enabled: true
   grafana:
     # renovate: datasource=helm depName=grafana registryUrl=https://grafana-community.github.io/helm-charts versioning=helm
-    version: "14.7.1"
+    version: "14.8.0"
 
   loki:
     # renovate: datasource=helm depName=loki registryUrl=https://grafana.github.io/helm-charts versioning=helm
@@ -87,7 +87,7 @@ metricsServer:
 homeassistant:
   enabled: true
   # renovate: datasource=helm depName=home-assistant registryUrl=http://pajikos.github.io/home-assistant-helm-chart/ versioning=helm
-  version: "0.3.94"
+  version: "0.3.95"
 
 homeAutomation:
   enabled: true
@@ -148,7 +148,7 @@ security:
   trivy:
     enabled: true
     # renovate: datasource=helm depName=trivy-operator registryUrl=https://aquasecurity.github.io/helm-charts/ versioning=helm
-    version: "0.38.1"
+    version: "0.39.0"
 
   tailscale:
     enabled: true

@@ -39,6 +39,13 @@ longhornManager:
   resources:
     requests: {cpu: 50m, memory: 256Mi}
     limits: {memory: 768Mi}
+# Without requests the global manager is BestEffort and among the first pods
+# Talos kills when a node runs out of memory; on rpi-w-1 (2026-12-10) that cut
+# off the Longhorn API the CSI plugin calls. 14d peak 46Mi, CPU p95 5m.
+longhornGlobalManager:
+  resources:
+    requests: {cpu: 10m, memory: 64Mi}
+    limits: {memory: 128Mi}
 persistence:
   defaultClassReplicaCount: 2
 service:

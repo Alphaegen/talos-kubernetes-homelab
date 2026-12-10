@@ -102,8 +102,11 @@ spec:
           ports:
             - { name: http, containerPort: 8191 }
           resources:
-            # Idle ~300-500 MiB; a Turnstile solve peaks at 1.1-1.5+ GiB.
-            requests: { cpu: 200m, memory: 768Mi }
+            # Idle ~500-650 MiB, but Turnstile solves peak at ~2.07 GiB (v2.0.0).
+            # Request the peak (+15%): with 768Mi a burst on a full worker ran
+            # the whole node out of memory (rpi-w-1, 2026-12-10) and Talos
+            # killed Longhorn's BestEffort pods to recover.
+            requests: { cpu: 200m, memory: 2368Mi }
             limits: { memory: 2560Mi }
           startupProbe:
             httpGet: { path: /health, port: http }

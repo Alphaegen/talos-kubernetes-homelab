@@ -47,7 +47,7 @@ metallb:
 longhorn:
   enabled: true
   # renovate: datasource=helm depName=longhorn registryUrl=https://charts.longhorn.io versioning=helm
-  version: "1.13.0"
+  version: "1.13.1"
 
 certmanager:
   enabled: true
@@ -66,7 +66,7 @@ monitoring:
 
   alloy:
     # renovate: datasource=helm depName=alloy registryUrl=https://grafana.github.io/helm-charts versioning=helm
-    version: "1.16.0"
+    version: "1.17.0"
 
   prometheus:
     # renovate: datasource=helm depName=kube-prometheus-stack registryUrl=https://prometheus-community.github.io/helm-charts versioning=helm
@@ -87,7 +87,7 @@ metricsServer:
 homeassistant:
   enabled: true
   # renovate: datasource=helm depName=home-assistant registryUrl=http://pajikos.github.io/home-assistant-helm-chart/ versioning=helm
-  version: "0.3.95"
+  version: "0.3.96"
 
 homeAutomation:
   enabled: true
@@ -102,7 +102,7 @@ progressiveDelivery:
   argoRollouts:
     enabled: true
     # renovate: datasource=helm depName=argo-rollouts registryUrl=https://argoproj.github.io/argo-helm versioning=helm
-    version: "2.43.12"
+    version: "2.44.1"
 
 media:
   enabled: true
@@ -153,4 +153,4 @@ security:
   tailscale:
     enabled: true
     # renovate: datasource=helm depName=tailscale-operator registryUrl=https://pkgs.tailscale.com/helmcharts versioning=helm
-    version: "1.106.4"
+    version: "1.106.6"

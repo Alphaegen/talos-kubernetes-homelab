@@ -17,6 +17,11 @@ defaultSettings:
   # integrity check, so a rebuild can skip the nightly backup snapshot
   # instead of re-hashing it on both nodes.
   snapshotDataIntegrityImmediateCheckAfterSnapshotCreation: true
+  # Live-upgrade volume engines to the new default engine image after each
+  # Longhorn upgrade, one per node at a time. Longhorn's default (0) leaves
+  # every volume on the old engine until it is next reattached. Volumes that
+  # are degraded or rebuilding are skipped and retried.
+  concurrentAutomaticEngineUpgradePerNodeLimit: 1
   concurrentVolumeBackupRestorePerNodeLimit: 1
   backupConcurrentLimit: 1
   restoreConcurrentLimit: 1

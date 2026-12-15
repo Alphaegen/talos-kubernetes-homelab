@@ -10,7 +10,7 @@ spec:
     spec:
       initContainers:
         - name: indexer-backoff-reset
-          image: docker.io/curlimages/curl:8.23.0
+          image: docker.io/curlimages/curl:8.24.0
           restartPolicy: Always
           command: ["/bin/sh", "/scripts/reset.sh"]
           securityContext:

@@ -27,7 +27,7 @@ spec:
                       - rpi-w-3
       containers:
         - name: radarr
-          image: lscr.io/linuxserver/radarr:7.0.3.10918-ls328
+          image: lscr.io/linuxserver/radarr:7.0.3.10918-ls331
           resources:
             requests:
               cpu: 50m

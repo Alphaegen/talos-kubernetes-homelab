@@ -101,3 +101,21 @@ Gateway traffic reaches backends with Cilium's reserved `ingress` identity, whic
 a Kubernetes `NetworkPolicy` namespace selector cannot match. Backends with
 ingress NetworkPolicies need a `CiliumNetworkPolicy` allowing
 `fromEntities: [ingress]` to the backend port.
+
+## Known issue: Gateway API disabled after a control-plane reboot
+
+Cilium 1.20.5 retries Gateway API CRD discovery at operator startup only on
+connection-refused, timeout and throttling errors. KubePrism answers `EOF`
+while the API server on `rpi-cp-1` is down, which the operator takes as "CRDs
+not installed": it runs without Gateway API until it restarts and reports
+only a degraded module, so its health probe passes. A leader in that state
+stops the Gateway secret sync; see the check in
+[`docs/control-plane-recovery.md`](../docs/control-plane-recovery.md#check-cilium-after-a-reboot)
+and the alerts in `gitops/infra-custom/gateway/prometheus-rule.yaml`.
+
+No Helm value changes this (the 30s discovery window is a constant). The fix,
+[cilium/cilium#49559](https://github.com/cilium/cilium/pull/49559) (retry every
+error except NotFound, exit when the window ends), was merged into `main` on
+2026-12-03 and awaits its v1.20 backport,
+[cilium/cilium#50615](https://github.com/cilium/cilium/pull/50615). When a
+v1.20 patch release lists it, upgrade as usual; the alerts stay.

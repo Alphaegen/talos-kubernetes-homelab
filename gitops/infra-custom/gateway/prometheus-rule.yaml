@@ -1,0 +1,37 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: cilium-gateway
+  namespace: kube-system
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: cilium-gateway
+      rules:
+        # A Cilium operator that starts while KubePrism answers EOF (rpi-cp-1
+        # rebooting) treats the Gateway API CRDs as missing, runs without
+        # Gateway API until it restarts and only reports a degraded module:
+        # /healthz stays OK. See docs/control-plane-recovery.md.
+        - alert: CiliumOperatorDegraded
+          expr: sum by (pod, status) (cilium_hive_status{job="cilium-operator", status!="ok"}) > 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: Cilium operator {{ $labels.pod }} has {{ $labels.status }} components
+            description: Usually Gateway API disabled after a control-plane reboot. If its log lacks *v1.Gateway in "Setting up Secret synchronization", delete the pod.
+
+        # The leader's secret sync copies the Gateway certificate into
+        # cilium-secrets. Without it, every cilium-envoy that restarts serves
+        # no certificate and TLS through the Gateway fails.
+        - alert: CiliumGatewaySecretSyncMissing
+          expr: |-
+            absent(kube_secret_info{namespace="cilium-secrets", secret=~"cilium-sync-secret-.+"})
+              and on () (up{job="kube-state-metrics"} == 1)
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: Cilium has no synced Gateway certificate in cilium-secrets
+            description: The leading Cilium operator is not syncing Gateway secrets. Restarted cilium-envoy pods will reset TLS. Delete the leader operator pod (docs/control-plane-recovery.md).

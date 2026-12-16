@@ -219,6 +219,37 @@ generic installer image. After the upgrade, align `.tool-versions`, the
 installer image in `nodes.yaml` and `generate.sh`, and the talosctl image in
 `gitops/infra-custom/etcd-backup/cronjob.yaml` with the new version.
 
+## Check Cilium after a reboot
+
+A `cilium-operator` pod that starts while KubePrism (`localhost:7445`) answers
+`EOF` treats the Gateway API CRDs as missing and runs without Gateway API until
+it restarts; its health check stays OK. If that pod leads, nothing syncs the
+Gateway certificate into `cilium-secrets`, and every `cilium-envoy` that
+restarts afterwards serves no certificate: TLS through the Gateway resets and
+oauth2-proxy pods crash-loop on OIDC discovery. Alerts
+`CiliumOperatorDegraded` and `CiliumGatewaySecretSyncMissing` cover it; until
+the Cilium fix ([`cilium/README.md`](../cilium/README.md#known-issue-gateway-api-disabled-after-a-control-plane-reboot))
+is applied, check after every reboot of `rpi-cp-1`:
+
+```bash
+for p in $(kubectl -n kube-system get pods -l app.kubernetes.io/name=cilium-operator -o name); do
+  echo "$p"; kubectl -n kube-system logs "$p" | grep 'Setting up Secret synchronization'
+done
+kubectl -n cilium-secrets get secrets
+```
+
+- Each operator's line lists `*v1.Gateway` in `registrations`.
+- `cilium-secrets` holds a `cilium-sync-secret-*` Secret.
+
+Otherwise delete each operator pod whose line lacks `*v1.Gateway`, the leader
+first (the lease holder starts with its node name), then check again:
+
+```bash
+kubectl -n kube-system get lease cilium-operator-resource-lock -o jsonpath='{.spec.holderIdentity}{"\n"}'
+kubectl -n kube-system get pods -l app.kubernetes.io/name=cilium-operator -o wide
+kubectl -n kube-system delete pod <cilium-operator-pod>
+```
+
 ## References
 
 - [Talos 1.14 upgrade and A/B rollback](https://docs.siderolabs.com/talos/v1.14/configure-your-talos-cluster/lifecycle-management/upgrading-talos)

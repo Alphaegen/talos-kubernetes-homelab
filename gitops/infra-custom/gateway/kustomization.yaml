@@ -8,3 +8,4 @@ resources:
   - gateway.yaml
   - http-redirect.yaml
   - hubble-ui-ciliumnetworkpolicy.yaml
+  - prometheus-rule.yaml

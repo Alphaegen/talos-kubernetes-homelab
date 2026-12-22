@@ -52,13 +52,13 @@ longhorn:
 certmanager:
   enabled: true
   # renovate: datasource=helm depName=cert-manager registryUrl=https://charts.jetstack.io versioning=helm
-  version: "v1.21.3"
+  version: "v1.22.0"
 
 monitoring:
   enabled: true
   grafana:
     # renovate: datasource=helm depName=grafana registryUrl=https://grafana-community.github.io/helm-charts versioning=helm
-    version: "15.0.0"
+    version: "15.5.1"
 
   loki:
     # renovate: datasource=helm depName=loki registryUrl=https://grafana.github.io/helm-charts versioning=helm
@@ -70,7 +70,7 @@ monitoring:
 
   prometheus:
     # renovate: datasource=helm depName=kube-prometheus-stack registryUrl=https://prometheus-community.github.io/helm-charts versioning=helm
-    version: "96.2.2"
+    version: "96.9.1"
 
 pi5FanControl:
   enabled: true
@@ -87,7 +87,7 @@ metricsServer:
 homeassistant:
   enabled: true
   # renovate: datasource=helm depName=home-assistant registryUrl=http://pajikos.github.io/home-assistant-helm-chart/ versioning=helm
-  version: "0.3.96"
+  version: "0.3.98"
 
 homeAutomation:
   enabled: true
@@ -102,7 +102,7 @@ progressiveDelivery:
   argoRollouts:
     enabled: true
     # renovate: datasource=helm depName=argo-rollouts registryUrl=https://argoproj.github.io/argo-helm versioning=helm
-    version: "2.44.1"
+    version: "2.44.2"
 
 media:
   enabled: true

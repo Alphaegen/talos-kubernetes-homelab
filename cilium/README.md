@@ -104,7 +104,7 @@ ingress NetworkPolicies need a `CiliumNetworkPolicy` allowing
 
 ## Known issue: Gateway API disabled after a control-plane reboot
 
-Cilium 1.20.5 retries Gateway API CRD discovery at operator startup only on
+Cilium 1.20.x (checked up to 1.20.6) retries Gateway API CRD discovery at operator startup only on
 connection-refused, timeout and throttling errors. KubePrism answers `EOF`
 while the API server on `rpi-cp-1` is down, which the operator takes as "CRDs
 not installed": it runs without Gateway API until it restarts and reports

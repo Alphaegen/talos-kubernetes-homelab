@@ -94,7 +94,7 @@ The Talos patches set the CNI to `none` and disable kube-proxy. Install Cilium b
 ./cilium/enable-gateway-api.sh
 ```
 
-The helper installs the pinned Gateway API v1.6.1 Standard CRD bundle only. It
+The helper installs the pinned Gateway API Standard CRD bundle only. It
 does not render, apply, or restart Cilium. Cilium changes use the reviewed
 Kustomize renderer and an explicitly reviewed `kubectl apply` manifest; the
 Experimental Gateway API bundle is not part of this bootstrap path.

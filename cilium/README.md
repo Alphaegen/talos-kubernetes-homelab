@@ -14,7 +14,8 @@ Run from `cluster/`:
 
 What it does:
 
-It installs the pinned Gateway API **v1.6.1 Standard** bundle, including the
+It installs the pinned Gateway API **Standard** bundle
+(`GATEWAY_API_VERSION` in the script), including the
 existing Gateway/HTTPRoute APIs and the required BackendTLSPolicy, ListenerSet,
 TCPRoute, TLSRoute, and UDPRoute CRDs. It intentionally does not install the
 Experimental bundle, mutate Cilium, restart Cilium, or repair Gateway routes.

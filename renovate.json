@@ -37,6 +37,67 @@
       "matchStrings": [
         "#\\s*renovate:\\s*datasource=(?<datasource>git-refs)\\s+depName=(?<depName>\\S+)\\s+branch=(?<currentValue>\\S+)\\s*\\n[a-z_]+=(?<currentDigest>[0-9a-f]{40})"
       ]
+    },
+    {
+      "customType": "regex",
+      "description": "Update the Talos installer image; the factory registry cannot list tags, so follow the talosctl image of the same release",
+      "managerFilePatterns": [
+        "/^nodes\\.yaml$/",
+        "/^generate\\.sh$/"
+      ],
+      "matchStrings": [
+        "factory\\.talos\\.dev/metal-installer/[0-9a-f]{64}:(?<currentValue>v[0-9.]+)"
+      ],
+      "depNameTemplate": "ghcr.io/siderolabs/talosctl",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Update the Kubernetes version and the worker kubelet image from the same Talos kubelet releases",
+      "managerFilePatterns": [
+        "/^generate\\.sh$/"
+      ],
+      "matchStrings": [
+        "TALOS_KUBERNETES_VERSION:-(?<currentValue>[0-9.]+)"
+      ],
+      "depNameTemplate": "ghcr.io/siderolabs/kubelet",
+      "datasourceTemplate": "docker",
+      "extractVersionTemplate": "^v(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Update the fat kubelet image in the Talos worker patch",
+      "managerFilePatterns": [
+        "/^patches/.+\\.yaml$/"
+      ],
+      "matchStrings": [
+        "image:\\s*(?<depName>ghcr\\.io/siderolabs/kubelet):(?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Update the Gateway API CRD bundle",
+      "managerFilePatterns": [
+        "/^cilium/enable-gateway-api\\.sh$/"
+      ],
+      "matchStrings": [
+        "GATEWAY_API_VERSION:-(?<currentValue>v[0-9.]+)"
+      ],
+      "depNameTemplate": "kubernetes-sigs/gateway-api",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "Update HACS and the checksum of its release archive",
+      "managerFilePatterns": [
+        "/^gitops/infra-custom/home-assistant/helm-values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "version = \"(?<currentValue>[0-9.]+)\"\\s+expected_sha256 = \"(?<currentDigest>[0-9a-f]{64})\""
+      ],
+      "depNameTemplate": "hacs/integration",
+      "datasourceTemplate": "github-release-attachments"
     }
   ],
   "helm-values": {
@@ -102,6 +163,19 @@
         "sxyzy1016/qbittorrent-enhanced-edition"
       ],
       "versioning": "regex:^release-(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)$"
+    },
+    {
+      "description": "Stay on the Debian release the BookOrbit database was created on: another glibc can change collations and corrupt text indexes",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "pgvector/pgvector"
+      ],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-(?<compatibility>pg\\d+-bookworm)$",
+      "prBodyNotes": [
+        "> [!NOTE]\n> The image does not update the extension inside the database. Afterwards run `ALTER EXTENSION vector UPDATE;` in the `bookorbit` database."
+      ]
     },
     {
       "description": "Track both Go and Alpine versions in the builder image",
@@ -178,7 +252,8 @@
     {
       "description": "Cilium is applied by hand, not by Argo CD; keep it out of the routine groups above",
       "matchFileNames": [
-        "cilium/**"
+        "cilium/**",
+        "!cilium/enable-gateway-api.sh"
       ],
       "groupName": "Cilium (manual apply)",
       "groupSlug": "cilium-manual-apply",
@@ -205,7 +280,7 @@
       ]
     },
     {
-      "description": "Talos is upgraded by hand; move the talosctl CLI and the etcd-backup talosctl image together",
+      "description": "Talos is upgraded by hand; move the talosctl CLI, the installer image and the etcd-backup talosctl image together",
       "matchDepNames": [
         "talosctl",
         "ghcr.io/siderolabs/talosctl"
@@ -217,6 +292,36 @@
       ],
       "prBodyNotes": [
         "> [!WARNING]\n> **Manual apply.** Merge only after the nodes run this Talos version (`docs/control-plane-recovery.md`, Upgrade command pattern). Merging does NOT upgrade Talos, but Argo CD will roll out the etcd-backup talosctl image."
+      ]
+    },
+    {
+      "description": "Kubernetes is upgraded by hand; raise allowedVersions when the nodes run a Talos version that supports the next minor",
+      "matchDepNames": [
+        "ghcr.io/siderolabs/kubelet"
+      ],
+      "allowedVersions": "/^v?1\\.37\\./",
+      "groupName": "Kubernetes (manual apply)",
+      "groupSlug": "kubernetes-manual-apply",
+      "addLabels": [
+        "manual-apply"
+      ],
+      "prBodyNotes": [
+        "> [!WARNING]\n> **Manual apply.** Merging does NOT upgrade Kubernetes. Run `talosctl upgrade-k8s`, then apply the worker patch so the kubelets keep the `-fat` image."
+      ]
+    },
+    {
+      "description": "Gateway API CRDs are applied by hand; raise allowedVersions when the running Cilium supports the next minor",
+      "matchDepNames": [
+        "kubernetes-sigs/gateway-api"
+      ],
+      "allowedVersions": "/^v1\\.6\\./",
+      "groupName": "Gateway API (manual apply)",
+      "groupSlug": "gateway-api-manual-apply",
+      "addLabels": [
+        "manual-apply"
+      ],
+      "prBodyNotes": [
+        "> [!WARNING]\n> **Manual apply.** Merging does NOT update the CRDs. Run `cilium/enable-gateway-api.sh` and check the Gateway and HTTPRoute conditions (`cilium/README.md`)."
       ]
     }
   ],

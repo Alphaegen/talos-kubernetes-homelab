@@ -132,7 +132,7 @@ security:
   eso:
     enabled: true
     # renovate: datasource=helm depName=external-secrets registryUrl=https://charts.external-secrets.io versioning=helm
-    version: "2.15.0"
+    version: "3.0.0"
     bootstrap: true
 
   kyverno:

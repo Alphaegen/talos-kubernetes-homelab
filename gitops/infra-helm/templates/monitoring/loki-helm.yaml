@@ -7,7 +7,7 @@ wave: 1
 project: platform
 partOf: monitoring
 sources:
-  - repoURL: https://grafana.github.io/helm-charts
+  - repoURL: https://grafana-community.github.io/helm-charts
     chart: loki
     version: {{ .Values.monitoring.loki.version | quote }}
     helm:

@@ -61,8 +61,8 @@ monitoring:
     version: "15.5.1"
 
   loki:
-    # renovate: datasource=helm depName=loki registryUrl=https://grafana.github.io/helm-charts versioning=helm
-    version: "7.7.0"
+    # renovate: datasource=helm depName=loki registryUrl=https://grafana-community.github.io/helm-charts versioning=helm
+    version: "22.7.0"
 
   alloy:
     # renovate: datasource=helm depName=alloy registryUrl=https://grafana.github.io/helm-charts versioning=helm

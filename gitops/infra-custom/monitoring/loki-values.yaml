@@ -1,22 +1,22 @@
-deploymentMode: SingleBinary
+deploymentMode: Monolithic
 singleBinary:
   replicas: 1
   persistence:
     enabled: true
     size: 40Gi
     enableStatefulSetAutoDeletePVC: true
-    enableStatefulSetRecreationForSizeChange: true
     whenDeleted: Retain
     whenScaled: Retain
   resources:
     requests: {cpu: 200m, memory: 640Mi}
     limits: {cpu: "1", memory: 1536Mi}
-simpleScalable: {replicas: 0, backend: {replicas: 0}, read: {replicas: 0}, write: {replicas: 0}}
 backend: {replicas: 0}
 read: {replicas: 0}
 write: {replicas: 0}
 chunksCache: {enabled: false}
 resultsCache: {enabled: false}
+memcached:
+  serviceAccount: {create: false}
 loki:
   # Merged with the chart's default pod securityContext (uid 10001); also used
   # by loki-canary.
@@ -24,6 +24,9 @@ loki:
     seccompProfile: {type: RuntimeDefault}
   auth_enabled: false
   commonConfig: {replication_factor: 1}
+  # The only member can join itself only once it is Ready, so a long WAL replay
+  # would exhaust the join retries and the chart default (true) would stop Loki.
+  extraMemberlistConfig: {abort_if_cluster_join_fails: false}
   storage: {type: filesystem}
   limits_config: {retention_period: 168h}
   compactor: {retention_enabled: true, delete_request_store: filesystem, working_directory: /var/loki/compactor}
@@ -43,16 +46,14 @@ gateway:
     limits: {memory: 96Mi}
   # Access logs for every push would otherwise be shipped back into Loki.
   verboseLogging: false
+  # No access-log exporter sidecar; nothing uses its metrics.
+  metrics: {enabled: false}
 lokiCanary:
   resources:
     requests: {cpu: 5m, memory: 48Mi}
     limits: {memory: 112Mi}
 # Rules sidecar (loki-sc-rules).
 sidecar:
-  # Chart 7.3.0 still pins 2.5.0; match the version the Grafana chart ships.
-  image:
-    repository: kiwigrid/k8s-sidecar
-    tag: 2.15.0
   resources:
     requests: {cpu: 5m, memory: 112Mi}
     limits: {memory: 224Mi}
@@ -63,12 +64,37 @@ monitoring:
     enabled: true
     interval: 30s
     labels: {release: kube-prometheus-stack}
+  # Recording rules; these labels also go on additionalPrometheusRules.
   rules:
     enabled: true
     labels: {release: kube-prometheus-stack}
-    configs:
-      # Single Raspberry Pi instance: alert on sustained slowness, not on
-      # the occasional long query.
-      LokiRequestLatency: {severity: warning, threshold: 5}
-      # SingleBinary runs exactly one compactor.
-      LokiTooManyCompactorsRunning: {enabled: false}
+  alerts:
+    enabled: true
+    labels: {release: kube-prometheus-stack}
+    disabled:
+      # Replaced below: the chart cannot change its 1s threshold.
+      LokiRequestLatency: true
+      # Monolithic mode runs exactly one compactor.
+      LokiTooManyCompactorsRunning: true
+  additionalPrometheusRules:
+    homelab-alerts:
+      groups:
+        - name: loki_homelab_alerts
+          rules:
+            # Single Raspberry Pi instance: alert on sustained slowness, not on
+            # the occasional long query.
+            - alert: LokiRequestLatency
+              expr: cluster_namespace_job_route:loki_request_duration_seconds:99quantile{route!~"(?i).*tail.*|/schedulerpb.SchedulerForQuerier/QuerierLoop"} > 5
+              for: 15m
+              labels: {severity: warning}
+              annotations:
+                summary: Loki request latency is high.
+                description: '{{ $labels.job }} {{ $labels.route }} is experiencing {{ printf "%.2f" $value }}s 99th percentile latency.'
+            # Not part of the chart's alerts.
+            - alert: LokiCanaryLatency
+              expr: histogram_quantile(0.99, sum(rate(loki_canary_response_latency_seconds_bucket[5m])) by (le, namespace, job)) > 5
+              for: 15m
+              labels: {severity: warning}
+              annotations:
+                summary: Loki canary latency is high.
+                description: '{{ $labels.job }} is experiencing {{ printf "%.2f" $value }}s 99th percentile latency.'

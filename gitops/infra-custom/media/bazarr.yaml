@@ -16,7 +16,7 @@ spec:
         fsGroup: 1000
       containers:
         - name: bazarr
-          image: lscr.io/linuxserver/bazarr:v1.6.3-ls377
+          image: lscr.io/linuxserver/bazarr:v1.6.3-ls378
           resources:
             requests:
               cpu: 50m

@@ -58,11 +58,11 @@ monitoring:
   enabled: true
   grafana:
     # renovate: datasource=helm depName=grafana registryUrl=https://grafana-community.github.io/helm-charts versioning=helm
-    version: "15.6.0"
+    version: "15.7.0"
 
   loki:
     # renovate: datasource=helm depName=loki registryUrl=https://grafana-community.github.io/helm-charts versioning=helm
-    version: "22.7.0"
+    version: "22.8.0"
 
   alloy:
     # renovate: datasource=helm depName=alloy registryUrl=https://grafana.github.io/helm-charts versioning=helm
@@ -70,7 +70,7 @@ monitoring:
 
   prometheus:
     # renovate: datasource=helm depName=kube-prometheus-stack registryUrl=https://prometheus-community.github.io/helm-charts versioning=helm
-    version: "96.10.0"
+    version: "96.11.0"
 
 pi5FanControl:
   enabled: true

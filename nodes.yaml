@@ -18,8 +18,11 @@ network:
     - 192.168.20.0/24
 
 install:
-  # Official Image Factory schematic used by all four running Talos nodes.
-  image: factory.talos.dev/metal-installer/5199ca37666edc3419ae8e1cfe49bdd89f1b5b2995e0078abaa9d710871b6751:v1.14.8
+  # Official Image Factory schematic used by all four running Talos nodes:
+  # overlay rpi_5 plus gvisor, iscsi-tools and util-linux-tools. Keep rpi_5: the
+  # rpi_generic overlay ships no Pi 5 device trees, and Talos 1.15 (Linux 7.3)
+  # is expected to lose Ethernet on the stale ones.
+  image: factory.talos.dev/metal-installer/03f6c56ee6280aa48d8c1e7a406258f0c2b9e3786f27a9b74f85488a6b516408:v1.14.9
 
 nodes:
   - hostname: rpi-cp-1

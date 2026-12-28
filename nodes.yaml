@@ -22,7 +22,7 @@ install:
   # overlay rpi_5 plus gvisor, iscsi-tools and util-linux-tools. Keep rpi_5: the
   # rpi_generic overlay ships no Pi 5 device trees, and Talos 1.15 (Linux 7.3)
   # is expected to lose Ethernet on the stale ones.
-  image: factory.talos.dev/metal-installer/03f6c56ee6280aa48d8c1e7a406258f0c2b9e3786f27a9b74f85488a6b516408:v1.14.9
+  image: factory.talos.dev/metal-installer/03f6c56ee6280aa48d8c1e7a406258f0c2b9e3786f27a9b74f85488a6b516408:v1.15.0
 
 nodes:
   - hostname: rpi-cp-1

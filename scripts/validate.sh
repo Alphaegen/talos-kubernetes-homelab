@@ -20,7 +20,7 @@ kubernetes_version=${KUBERNETES_VERSION:-$(sed -n 's/^KUBERNETES_VERSION="\${TAL
 schema_version=${kubernetes_version%.*}.0
 
 # renovate: datasource=git-refs depName=https://github.com/datreeio/CRDs-catalog branch=main
-crds_catalog_ref=b47880ea17febcd167ee477066b2dee882a5c37a
+crds_catalog_ref=30883252474b5f2f5eba6a187d7bdc40da0678da
 
 # Kinds with no usable published schema, neither upstream nor in the CRDs catalog.
 skip_kinds=(
